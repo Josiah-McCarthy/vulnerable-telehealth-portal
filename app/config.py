@@ -22,6 +22,9 @@ if len(JWT_SECRET.encode()) < 32:
     raise RuntimeError("PORTAL_JWT_SECRET must be at least 32 bytes")
 JWT_ALGORITHM = "HS256"
 
+# Access token lifetime. Short-lived tokens bound idle sessions (164.312(a)(2)(iii) automatic logoff).
+TOKEN_TTL_MINUTES = int(os.environ.get("PORTAL_TOKEN_TTL_MINUTES", "15"))
+
 # Okta (OIDC). Values come from the environment; see .env.example.
 OKTA_ISSUER = os.environ.get("OKTA_ISSUER", "")
 OKTA_CLIENT_ID = os.environ.get("OKTA_CLIENT_ID", "")
