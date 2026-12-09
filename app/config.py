@@ -10,7 +10,8 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = os.environ.get("PORTAL_DB_PATH", str(BASE_DIR / "portal.db"))
 LAB_RESULTS_DIR = BASE_DIR / "data" / "lab_results"
-LOG_PATH = BASE_DIR / "app.log"
+LOG_PATH = Path(os.environ.get("PORTAL_LOG_PATH", str(BASE_DIR / "app.log")))
+AUDIT_LOG_PATH = Path(os.environ.get("PORTAL_AUDIT_LOG_PATH", str(BASE_DIR / "audit.log")))
 
 # Session token signing key. The previous hardcoded key was exposed (F-00/F-05) and is retired.
 # Set PORTAL_JWT_SECRET (>= 32 bytes, e.g. `python -c "import secrets;print(secrets.token_urlsafe(48))"`).

@@ -133,3 +133,57 @@ def test_unknown_user_and_wrong_password_look_the_same(client):
     b = client.post("/api/auth/login", json={"username": "avery", "password": "x"})
     assert a.status_code == b.status_code == 401
     assert a.json() == b.json()
+
+
+# --- PHI in logs, minimum necessary, audit trail (F-09, F-10, F-11) ---
+
+PHI_VALUES = ["900-00-0001", "900-00-0002", "1988-03-14", "1979-11-02", "Avery Testpatient", "Jordan Sampleton"]
+
+
+def test_logs_contain_no_phi(client):
+    from app import config
+    from tests.conftest import login
+    dr = login(client, "dr.lee", "provider-pass")
+    client.get("/api/patients/1/record", headers=dr)
+    client.get("/api/patients/2/record", headers=dr)
+    client.get("/api/labs/download", params={"file": "patient_2_crp.txt"}, headers=dr)
+    for path in (config.LOG_PATH, config.AUDIT_LOG_PATH):
+        text = open(path).read()
+        for value in PHI_VALUES:
+            assert value not in text, f"PHI {value!r} found in {path}"
+
+
+def test_full_ssn_is_never_returned(client, avery):
+    body = client.get("/api/patients/me", headers=avery).json()
+    assert "900-00-0001" not in str(body)
+    assert body["ssn_masked"].endswith("0001")
+
+
+def test_record_views_are_audited_including_denials(client, avery):
+    from tests.conftest import read_audit
+    client.get("/api/patients/1/record", headers=avery)
+    client.get("/api/patients/2/record", headers=avery)
+    events = [(e["event"], e["outcome"], e["actor_user_id"], e["patient_id"]) for e in read_audit()]
+    assert ("patient.record.view", "allowed", 1, 1) in events
+    assert ("patient.record.view", "denied", 1, 2) in events
+
+
+def test_lab_downloads_are_audited_including_denials(client, avery):
+    from tests.conftest import read_audit
+    client.get("/api/labs/download", params={"file": "patient_1_calprotectin.txt"}, headers=avery)
+    client.get("/api/labs/download", params={"file": "patient_2_crp.txt"}, headers=avery)
+    client.get("/api/labs/download", params={"file": "../../app/config.py"}, headers=avery)
+    outcomes = [(e["event"], e["outcome"], e["patient_id"]) for e in read_audit()]
+    assert ("lab.download", "allowed", 1) in outcomes
+    assert ("lab.download", "denied", 2) in outcomes
+    assert ("lab.download", "not_found", None) in outcomes
+
+
+def test_failed_logins_are_audited_without_password(client):
+    from tests.conftest import read_audit
+    client.post("/api/auth/login", json={"username": "avery", "password": "Wr0ng-Guess!"})
+    client.post("/api/auth/login", json={"username": "ghost", "password": "Wr0ng-Guess!"})
+    events = read_audit()
+    failures = [e for e in events if e["event"] == "auth.login" and e["outcome"] == "failure"]
+    assert {f["actor_username"] for f in failures} == {"avery", "ghost"}
+    assert "Wr0ng-Guess!" not in open(__import__("app.config", fromlist=["x"]).AUDIT_LOG_PATH).read()
