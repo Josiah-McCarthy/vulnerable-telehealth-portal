@@ -24,8 +24,9 @@ The flaws are modeled on bug classes behind real healthcare exposures, not textb
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
+export PORTAL_JWT_SECRET=$(python -c "import secrets;print(secrets.token_urlsafe(48))")  # optional; random per run if unset
 python -m app.db                 # seed synthetic data
-uvicorn app.main:app --reload    # http://127.0.0.1:8000/docs
+python -m uvicorn app.main:app --reload    # http://127.0.0.1:8000/docs
 python -m pytest -v
 ```
 

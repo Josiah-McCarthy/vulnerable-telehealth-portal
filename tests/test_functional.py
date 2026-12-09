@@ -34,3 +34,24 @@ def test_patient_downloads_own_lab(client, avery):
 def test_provider_can_read_any_record(client):
     dr = login(client, "dr.lee", "provider-pass")
     assert client.get("/api/patients/2/record", headers=dr).status_code == 200
+
+
+def test_provider_can_download_any_lab(client):
+    dr = login(client, "dr.lee", "provider-pass")
+    r = client.get("/api/labs/download", params={"file": "patient_2_crp.txt"}, headers=dr)
+    assert r.status_code == 200
+    assert "C-reactive protein" in r.text
+
+
+def test_provider_search_by_state(client, avery):
+    r = client.get("/api/providers/search", params={"q": "", "state": "GA"}, headers=avery)
+    assert {p["full_name"] for p in r.json()} == {"Dr. Morgan Lee", "Sam Patel, RD"}
+
+
+def test_successful_login_clears_account_failures(client):
+    for _ in range(4):
+        client.post("/api/auth/login", json={"username": "avery", "password": "wrong"})
+    assert client.post("/api/auth/login", json={"username": "avery", "password": "avery-pass"}).status_code == 200
+    for _ in range(4):
+        client.post("/api/auth/login", json={"username": "avery", "password": "wrong"})
+    assert client.post("/api/auth/login", json={"username": "avery", "password": "avery-pass"}).status_code == 200

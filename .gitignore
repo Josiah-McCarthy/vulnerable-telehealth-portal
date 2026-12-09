@@ -5,3 +5,4 @@ __pycache__/
 *.db
 app.log
 .pytest_cache/
+audit.log
