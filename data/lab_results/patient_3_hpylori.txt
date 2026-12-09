@@ -1,0 +1,4 @@
+SYNTHETIC LAB RESULT - NOT A REAL PATIENT
+Patient ID: 3
+Test: Urea breath test (H. pylori)
+Result: Negative

@@ -1,0 +1,9 @@
+# Security owns the guardrails and the code paths that touch PHI or auth.
+*                       @Josiah-McCarthy
+/.github/               @Josiah-McCarthy
+/app/security.py        @Josiah-McCarthy
+/app/config.py          @Josiah-McCarthy
+/app/routes/patients.py @Josiah-McCarthy
+/app/routes/labs.py     @Josiah-McCarthy
+/tests/test_security.py @Josiah-McCarthy
+/requirements*.txt      @Josiah-McCarthy

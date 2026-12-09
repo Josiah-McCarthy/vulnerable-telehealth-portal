@@ -1,0 +1,4 @@
+fastapi==0.166.0
+uvicorn==0.56.0
+pyjwt==2.15.1
+requests==2.31.0
