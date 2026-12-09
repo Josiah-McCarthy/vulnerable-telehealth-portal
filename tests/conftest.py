@@ -4,6 +4,7 @@ import tempfile
 import pytest
 
 os.environ["PORTAL_JWT_SECRET"] = "test-only-signing-key-not-a-real-secret-0123456789"
+os.environ["PORTAL_ARGON2_TEST_PARAMS"] = "1"
 os.environ["PORTAL_DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test.db")
 
 from fastapi.testclient import TestClient  # noqa: E402
