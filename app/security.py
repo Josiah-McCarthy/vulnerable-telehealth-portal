@@ -1,8 +1,5 @@
 """Password hashing and session tokens."""
-import hashlib
-import hmac
 import os
-import re
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -23,7 +20,6 @@ _hasher = (
     if os.environ.get("PORTAL_ARGON2_TEST_PARAMS") == "1"
     else PasswordHasher()
 )
-_LEGACY_MD5 = re.compile(r"^[0-9a-f]{32}$")
 # Used to spend the same time on unknown usernames, so response timing doesn't reveal which accounts exist.
 _DUMMY_HASH = _hasher.hash("timing-equalizer-not-a-password")
 
@@ -40,11 +36,6 @@ def verify_password(password: str, password_hash: str | None) -> tuple[bool, str
         except VerificationError:
             pass
         return False, None
-
-    if _LEGACY_MD5.match(password_hash):
-        # Pre-migration account: verify once against MD5, then upgrade to argon2id.
-        ok = hmac.compare_digest(hashlib.md5(password.encode()).hexdigest(), password_hash)
-        return ok, (hash_password(password) if ok else None)
 
     try:
         _hasher.verify(password_hash, password)

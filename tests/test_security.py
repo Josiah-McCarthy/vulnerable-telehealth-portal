@@ -117,18 +117,16 @@ def test_passwords_use_argon2id(client):
     assert row["password_hash"].startswith("$argon2id$")
 
 
-def test_legacy_md5_hash_is_upgraded_on_login(client):
+def test_legacy_md5_hash_no_longer_authenticates(client):
+    """No MD5 verification path exists: a leftover MD5 hash cannot be used to log in."""
     import hashlib
 
     from app.db import get_conn
     conn = get_conn()
     conn.execute("UPDATE users SET password_hash = ? WHERE username='avery'", (hashlib.md5(b"avery-pass").hexdigest(),))
     conn.commit()
-    assert client.post("/api/auth/login", json={"username": "avery", "password": "avery-pass"}).status_code == 200
-    row = conn.execute("SELECT password_hash FROM users WHERE username='avery'").fetchone()
     conn.close()
-    assert row["password_hash"].startswith("$argon2id$")
-
+    assert client.post("/api/auth/login", json={"username": "avery", "password": "avery-pass"}).status_code == 401
 
 def test_unknown_user_and_wrong_password_look_the_same(client):
     a = client.post("/api/auth/login", json={"username": "nobody", "password": "x"})
