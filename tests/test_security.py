@@ -23,13 +23,11 @@ def test_provider_search_is_not_injectable(client, avery):
     assert r.json() == []
 
 
-@OPEN
 def test_lab_download_blocks_path_traversal(client, avery):
     r = client.get("/api/labs/download", params={"file": "../../app/config.py"}, headers=avery)
     assert r.status_code in (400, 403, 404)
 
 
-@OPEN
 def test_lab_download_blocks_other_patients_files(client, avery):
     r = client.get("/api/labs/download", params={"file": "patient_2_crp.txt"}, headers=avery)
     assert r.status_code in (403, 404)

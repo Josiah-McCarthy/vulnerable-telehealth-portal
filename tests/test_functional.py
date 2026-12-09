@@ -34,3 +34,10 @@ def test_patient_downloads_own_lab(client, avery):
 def test_provider_can_read_any_record(client):
     dr = login(client, "dr.lee", "provider-pass")
     assert client.get("/api/patients/2/record", headers=dr).status_code == 200
+
+
+def test_provider_can_download_any_lab(client):
+    dr = login(client, "dr.lee", "provider-pass")
+    r = client.get("/api/labs/download", params={"file": "patient_2_crp.txt"}, headers=dr)
+    assert r.status_code == 200
+    assert "C-reactive protein" in r.text
