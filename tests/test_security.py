@@ -11,11 +11,40 @@ from tests.conftest import login
 OPEN = pytest.mark.xfail(strict=True, reason="open security issue")
 
 
-@OPEN
 def test_patient_cannot_read_another_patients_record(client, avery):
     r = client.get("/api/patients/2/record", headers=avery)
     assert r.status_code in (403, 404)
 
+
+LEAKED_KEY = "gi-portal-dev-signing-key-2024"  # exposed via F-03 path traversal; must be dead
+
+
+def test_token_signed_with_leaked_key_is_rejected(client):
+    import jwt
+    forged = jwt.encode(
+        {"sub": "4", "username": "dr.lee", "role": "provider", "patient_id": None}, LEAKED_KEY, algorithm="HS256"
+    )
+    r = client.get("/api/patients/2/record", headers={"Authorization": f"Bearer {forged}"})
+    assert r.status_code == 401
+
+
+def test_token_for_nonexistent_user_is_rejected(client):
+    import jwt
+
+    from app import config
+    ghost = jwt.encode({"sub": "999", "role": "provider"}, config.JWT_SECRET, algorithm="HS256")
+    r = client.get("/api/patients/2/record", headers={"Authorization": f"Bearer {ghost}"})
+    assert r.status_code == 401
+
+
+def test_role_claim_in_token_is_ignored(client):
+    import jwt
+
+    from app import config
+    # Real user avery (id 1, patient) claims to be a provider for patient 2.
+    escalated = jwt.encode({"sub": "1", "role": "provider", "patient_id": 2}, config.JWT_SECRET, algorithm="HS256")
+    r = client.get("/api/patients/2/record", headers={"Authorization": f"Bearer {escalated}"})
+    assert r.status_code == 404
 
 def test_provider_search_is_not_injectable(client, avery):
     r = client.get("/api/providers/search", params={"q": "zzz') OR 1=1 --"}, headers=avery)
