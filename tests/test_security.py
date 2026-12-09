@@ -187,3 +187,52 @@ def test_failed_logins_are_audited_without_password(client):
     failures = [e for e in events if e["event"] == "auth.login" and e["outcome"] == "failure"]
     assert {f["actor_username"] for f in failures} == {"avery", "ghost"}
     assert "Wr0ng-Guess!" not in open(__import__("app.config", fromlist=["x"]).AUDIT_LOG_PATH).read()
+
+
+# --- Brute force / credential stuffing (F-14) ---
+
+def _fail(client, username, n):
+    for _ in range(n):
+        client.post("/api/auth/login", json={"username": username, "password": "wrong"})
+
+
+def test_account_locks_after_repeated_failures(client):
+    _fail(client, "avery", 5)
+    r = client.post("/api/auth/login", json={"username": "avery", "password": "avery-pass"})
+    assert r.status_code == 429
+    assert int(r.headers["Retry-After"]) > 0
+
+
+def test_lockout_does_not_reveal_whether_account_exists(client):
+    _fail(client, "avery", 5)
+    _fail(client, "no-such-user", 5)
+    real = client.post("/api/auth/login", json={"username": "avery", "password": "x"})
+    fake = client.post("/api/auth/login", json={"username": "no-such-user", "password": "x"})
+    assert real.status_code == fake.status_code == 429
+    assert real.json() == fake.json()
+
+
+def test_ip_limit_stops_credential_stuffing_across_accounts(client):
+    for i in range(20):
+        client.post("/api/auth/login", json={"username": f"victim{i}", "password": "Spring2026!"})
+    r = client.post("/api/auth/login", json={"username": "jordan", "password": "jordan-pass"})
+    assert r.status_code == 429
+
+
+def test_lockout_is_audited(client):
+    from tests.conftest import read_audit
+    _fail(client, "avery", 6)
+    outcomes = [e["outcome"] for e in read_audit() if e["event"] == "auth.login"]
+    assert outcomes.count("failure") == 5
+    assert outcomes[-1] == "denied"
+
+
+def test_lockout_expires_after_window():
+    from app.ratelimit import FailedLoginLimiter
+    now = [1000.0]
+    lim = FailedLoginLimiter(max_failures=2, window_seconds=60, clock=lambda: now[0])
+    lim.record_failure("u:avery")
+    lim.record_failure("u:avery")
+    assert lim.retry_after("u:avery") > 0
+    now[0] += 61
+    assert lim.retry_after("u:avery") == 0
