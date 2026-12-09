@@ -18,8 +18,10 @@ from app.main import app  # noqa: E402
 
 @pytest.fixture()
 def client():
-    from app import config
+    from app import config, ratelimit
     init_db()
+    ratelimit.by_username.reset()
+    ratelimit.by_ip.reset()
     for path in (config.LOG_PATH, config.AUDIT_LOG_PATH):
         open(path, "w").close()  # fresh logs per test
     return TestClient(app)

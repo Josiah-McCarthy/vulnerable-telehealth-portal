@@ -46,3 +46,12 @@ def test_provider_can_download_any_lab(client):
 def test_provider_search_by_state(client, avery):
     r = client.get("/api/providers/search", params={"q": "", "state": "GA"}, headers=avery)
     assert {p["full_name"] for p in r.json()} == {"Dr. Morgan Lee", "Sam Patel, RD"}
+
+
+def test_successful_login_clears_account_failures(client):
+    for _ in range(4):
+        client.post("/api/auth/login", json={"username": "avery", "password": "wrong"})
+    assert client.post("/api/auth/login", json={"username": "avery", "password": "avery-pass"}).status_code == 200
+    for _ in range(4):
+        client.post("/api/auth/login", json={"username": "avery", "password": "wrong"})
+    assert client.post("/api/auth/login", json={"username": "avery", "password": "avery-pass"}).status_code == 200
