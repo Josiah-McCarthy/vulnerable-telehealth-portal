@@ -41,3 +41,8 @@ def test_provider_can_download_any_lab(client):
     r = client.get("/api/labs/download", params={"file": "patient_2_crp.txt"}, headers=dr)
     assert r.status_code == 200
     assert "C-reactive protein" in r.text
+
+
+def test_provider_search_by_state(client, avery):
+    r = client.get("/api/providers/search", params={"q": "", "state": "GA"}, headers=avery)
+    assert {p["full_name"] for p in r.json()} == {"Dr. Morgan Lee", "Sam Patel, RD"}

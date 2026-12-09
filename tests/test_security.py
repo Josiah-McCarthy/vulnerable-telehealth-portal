@@ -17,11 +17,19 @@ def test_patient_cannot_read_another_patients_record(client, avery):
     assert r.status_code in (403, 404)
 
 
-@OPEN
 def test_provider_search_is_not_injectable(client, avery):
     r = client.get("/api/providers/search", params={"q": "zzz') OR 1=1 --"}, headers=avery)
     assert r.json() == []
 
+
+def test_provider_search_state_is_not_injectable(client, avery):
+    r = client.get("/api/providers/search", params={"state": "XX' OR '1'='1"}, headers=avery)
+    assert r.json() == []
+
+
+def test_provider_search_wildcards_are_literal(client, avery):
+    r = client.get("/api/providers/search", params={"q": "%"}, headers=avery)
+    assert r.json() == []
 
 def test_lab_download_blocks_path_traversal(client, avery):
     r = client.get("/api/labs/download", params={"file": "../../app/config.py"}, headers=avery)
