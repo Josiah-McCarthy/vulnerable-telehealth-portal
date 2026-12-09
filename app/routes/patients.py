@@ -16,8 +16,17 @@ def my_profile(user: dict = Depends(current_user)):
     return get_patient_record(user["patient_id"], user)
 
 
+def _can_read_patient(user: dict, patient_id: int) -> bool:
+    if user["role"] == "provider":
+        return True
+    return user["role"] == "patient" and user["patient_id"] == patient_id
+
+
 @router.get("/{patient_id}/record")
 def get_patient_record(patient_id: int, user: dict = Depends(current_user)):
+    # Same 404 for "not yours" and "doesn't exist" so patient ids can't be enumerated.
+    if not _can_read_patient(user, patient_id):
+        raise HTTPException(status_code=404, detail="Patient not found")
     conn = get_conn()
     patient = conn.execute("SELECT * FROM patients WHERE id = ?", (patient_id,)).fetchone()
     if patient is None:

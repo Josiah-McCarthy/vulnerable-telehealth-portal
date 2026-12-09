@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app import config
+from app.db_conn import get_conn
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -27,6 +28,17 @@ def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -
     if creds is None:
         raise HTTPException(status_code=401, detail="Not authenticated")
     try:
-        return jwt.decode(creds.credentials, config.JWT_SECRET, algorithms=[config.JWT_ALGORITHM])
-    except jwt.PyJWTError:
+        claims = jwt.decode(creds.credentials, config.JWT_SECRET, algorithms=[config.JWT_ALGORITHM])
+        user_id = int(claims["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")
+
+    # Identity and authorization attributes come from the user store, never from token claims.
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT id, username, role, patient_id FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    conn.close()
+    if row is None:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    return dict(row)

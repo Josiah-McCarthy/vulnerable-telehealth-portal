@@ -1,14 +1,7 @@
 """SQLite storage and synthetic seed data. Every record here is fake."""
-import sqlite3
-
 from app import config
+from app.db_conn import get_conn
 from app.security import hash_password
-
-
-def get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(config.DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
 
 
 SCHEMA = """

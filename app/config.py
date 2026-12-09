@@ -1,5 +1,10 @@
-"""Runtime configuration for the GI telehealth portal."""
+"""Runtime configuration for the GI telehealth portal.
+
+Secrets come from the environment only. See .env.example.
+"""
+import logging
 import os
+import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -7,13 +12,15 @@ DB_PATH = os.environ.get("PORTAL_DB_PATH", str(BASE_DIR / "portal.db"))
 LAB_RESULTS_DIR = BASE_DIR / "data" / "lab_results"
 LOG_PATH = BASE_DIR / "app.log"
 
-# Signing key for session tokens.
-JWT_SECRET = "gi-portal-dev-signing-key-2024"
+# Session token signing key. The previous hardcoded key was exposed (F-00/F-05) and is retired.
+# Set PORTAL_JWT_SECRET (>= 32 bytes, e.g. `python -c "import secrets;print(secrets.token_urlsafe(48))"`).
+# If unset in local dev, a random per-process key is generated, so tokens reset on restart.
+JWT_SECRET = os.environ.get("PORTAL_JWT_SECRET") or secrets.token_urlsafe(48)
+if "PORTAL_JWT_SECRET" not in os.environ:
+    logging.getLogger("portal").warning("PORTAL_JWT_SECRET not set; using an ephemeral dev key")
+if len(JWT_SECRET.encode()) < 32:
+    raise RuntimeError("PORTAL_JWT_SECRET must be at least 32 bytes")
 JWT_ALGORITHM = "HS256"
-
-# Reporting DB service account (used by the nightly export job).
-REPORTING_DB_USER = "portal_reporting"
-REPORTING_DB_PASSWORD = "Gastro!Reporting2024"
 
 # Okta (OIDC). Values come from the environment; see .env.example.
 OKTA_ISSUER = os.environ.get("OKTA_ISSUER", "")
