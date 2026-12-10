@@ -7,7 +7,7 @@ import logging
 from fastapi import FastAPI
 
 from app import config
-from app.routes import auth, labs, patients, providers
+from app.routes import auth, labs, oidc, patients, providers
 
 logging.basicConfig(
     level=logging.INFO,
@@ -17,6 +17,7 @@ logging.basicConfig(
 
 app = FastAPI(title="GI Care Portal (training)", version="0.1.0")
 app.include_router(auth.router)
+app.include_router(oidc.router)
 app.include_router(patients.router)
 app.include_router(providers.router)
 app.include_router(labs.router)

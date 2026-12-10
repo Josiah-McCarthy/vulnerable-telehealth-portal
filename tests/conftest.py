@@ -3,6 +3,8 @@ import tempfile
 
 import pytest
 
+os.environ["PORTAL_SKIP_DOTENV"] = "1"  # never read a developer's real .env in tests
+os.environ["PORTAL_ALLOW_LOCAL_LOGIN"] = "1"  # local login is a test-only path after F-15
 os.environ["PORTAL_JWT_SECRET"] = "test-only-signing-key-not-a-real-secret-0123456789"
 os.environ["PORTAL_ARGON2_TEST_PARAMS"] = "1"
 _tmp = tempfile.mkdtemp()

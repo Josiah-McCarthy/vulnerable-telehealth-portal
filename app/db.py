@@ -16,7 +16,9 @@ CREATE TABLE users (
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('patient', 'provider', 'admin')),
-    patient_id INTEGER
+    patient_id INTEGER,
+    email TEXT UNIQUE,
+    okta_sub TEXT UNIQUE
 );
 
 CREATE TABLE patients (
@@ -59,10 +61,10 @@ PATIENTS = [
 ]
 
 USERS = [
-    ("avery", "avery-pass", "patient", 1),
-    ("jordan", "jordan-pass", "patient", 2),
-    ("riley", "riley-pass", "patient", 3),
-    ("dr.lee", "provider-pass", "provider", None),
+    ("avery", "avery-pass", "patient", 1, "avery@example.test"),
+    ("jordan", "jordan-pass", "patient", 2, "jordan@example.test"),
+    ("riley", "riley-pass", "patient", 3, "riley@example.test"),
+    ("dr.lee", "provider-pass", "provider", None, "dr.lee@example.test"),
 ]
 
 PROVIDERS = [
@@ -89,8 +91,8 @@ def init_db() -> None:
     conn.executescript(SCHEMA)
     conn.executemany("INSERT INTO patients VALUES (?,?,?,?,?,?,?)", PATIENTS)
     conn.executemany(
-        "INSERT INTO users (username, password_hash, role, patient_id) VALUES (?,?,?,?)",
-        [(u, hash_password(p), r, pid) for u, p, r, pid in USERS],
+        "INSERT INTO users (username, password_hash, role, patient_id, email) VALUES (?,?,?,?,?)",
+        [(u, hash_password(p), r, pid, e) for u, p, r, pid, e in USERS],
     )
     conn.executemany("INSERT INTO providers VALUES (?,?,?,?)", PROVIDERS)
     conn.executemany("INSERT INTO clinical_notes VALUES (?,?,?,?,?)", NOTES)

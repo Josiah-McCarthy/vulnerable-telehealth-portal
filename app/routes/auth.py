@@ -23,6 +23,9 @@ def _ip_key(request: Request) -> str:
 
 @router.post("/login")
 def login(body: LoginRequest, request: Request):
+    if not config.ALLOW_LOCAL_LOGIN:
+        # F-15: local passwords are retired. Okta (OIDC + MFA policy) is the only way in.
+        raise HTTPException(status_code=404, detail="Local login is disabled. Sign in at /auth/login.")
     user_key, ip_key = _user_key(body.username), _ip_key(request)
 
     # Check limits BEFORE touching the password, so a locked account costs no argon2 work and reveals nothing.
