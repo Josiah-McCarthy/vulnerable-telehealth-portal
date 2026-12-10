@@ -49,6 +49,32 @@ Test logins: `avery / avery-pass`, `jordan / jordan-pass`, `riley / riley-pass` 
 
 ## Progress
 
-| # | Finding | Found by | 164.312 | Fix PR |
-| --- | --- | --- | --- | --- |
-| | (filled in as fixes land) | | | |
+Every fix landed through a pull request gated by CodeQL + tests under the `main-protection` ruleset, with a regression test that failed before the fix and passes after.
+
+| ID | Finding | Severity | Found by | 164.312 | Fixed in |
+|---|---|---|---|---|---|
+| F-00 | Account takeover chain: traversal > leaked key > forged token > trusted claims | Critical | Dynamic (manual chain) | (a)(1), (b), (d) | #5, #7 |
+| F-01 | IDOR: any patient reads any patient record | Critical | Dynamic | (a)(1) | #7 |
+| F-02 | IDOR: any patient downloads any lab result | High | Dynamic | (a)(1) | #5 |
+| F-03 | Path traversal in lab download | High | Dynamic + CodeQL | (a)(1), (c)(1) | #5 |
+| F-04 | SQL injection in provider search (`q`) | High | Dynamic + CodeQL | (c)(1) | #6 |
+| F-05 | Hardcoded JWT key and DB password (key exposed, rotated) | High | Dynamic | (a)(1), (d) | #7 |
+| F-06 | Identity and role trusted from token claims | High | Dynamic | (a)(1), (d) | #7 |
+| F-07 | Session tokens never expire | Medium | Dynamic | (a)(2)(iii) | #8 |
+| F-08 | Unsalted MD5 password hashes | Medium | Dynamic + CodeQL | (d) | #8 |
+| F-09 | PHI (name, SSN, DOB) in application log | Medium | Dynamic | (a)(1), (b) | #9 |
+| F-10 | No audit trail for downloads, denials, logins | Medium | Dynamic | (b) | #9 |
+| F-11 | Full SSN and member ID returned to the UI | Low | Dynamic | minimum necessary | #9 |
+| F-12 | HMAC key under 32 bytes | Low | Dynamic (PyJWT warning) | (d) | #7 |
+| F-13 | Second SQL injection sink (`state`) | High | Code review | (c)(1) | #6 |
+| F-14 | No brute-force / credential-stuffing protection | Medium | Code review | (d), (b) | #10 |
+| F-15 | Homegrown auth, no MFA | Medium | Code review | (d) | Okta OIDC + MFA (open) |
+| F-16 | Unused dependency `requests==2.31.0` with known CVEs | Medium | Dependabot + code review | (c)(1) | #11 |
+
+**Gate events**
+- #4: deliberately introduced SQL injection. Tests passed, CodeQL raised a new High, and the ruleset blocked the merge. Closed unmerged.
+- #8: the first push kept an MD5 legacy-verify shim. The gate blocked it, and the shim was removed.
+- #9: the audit trail logs patient IDs (required by 164.312(b)). CodeQL flagged clear-text logging, which was dismissed as **Won't fix** with written justification, owner and review date. A log-injection warning was dismissed as **False positive** (`json.dumps` escapes CR/LF).
+- #1, #3: Dependabot Actions bumps, reviewed against release notes, gated like any other change. #2 superseded by #11.
+
+**Compliance gaps found only by mapping to 164.312** (no tool or test surfaced these): no emergency access procedure (required), no encryption at rest, no integrity mechanism for notes and labs, no TLS. These are infrastructure and process controls, tracked outside this repo.
