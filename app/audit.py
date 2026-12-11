@@ -31,6 +31,7 @@ def record(
     actor: dict | None = None,
     patient_id: int | None = None,
     resource_id: int | str | None = None,
+    detail: str | None = None,
     actor_username: str | None = None,
 ) -> None:
     assert outcome in OUTCOMES, outcome
@@ -43,6 +44,7 @@ def record(
         "actor_username": actor.get("username") if actor else actor_username,
         "patient_id": patient_id,
         "resource_id": resource_id,
+        "detail": detail,
         "source_ip": request.client.host if request and request.client else None,
     }
     _audit.info(json.dumps(entry, separators=(",", ":")))

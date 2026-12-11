@@ -146,3 +146,37 @@ def test_login_reports_missing_okta_config(client, monkeypatch):
     monkeypatch.setattr(config, "OKTA_ISSUER", ISSUER)
     monkeypatch.setattr(config, "OKTA_CLIENT_ID", CLIENT_ID)
     assert client.get("/auth/login", follow_redirects=False).status_code == 503
+
+
+# --- amr: RFC 8176 factor categories (FastPass reports methods, not always the literal "mfa") ---
+
+@pytest.mark.parametrize("amr", [
+    ("pop", "fpt"),          # FastPass: device-bound key + Touch ID
+    ("pwd", "pop"),          # password + Okta Verify
+    ("pwd", "otp"),          # password + TOTP
+    ("mfa",),                # IdP asserts MFA directly
+    ("pwd", "mfa", "swk"),
+])
+def test_two_factor_categories_satisfy_mfa(client, okta_env, amr):
+    state, nonce, _ = start_login(client)
+    assert finish(client, state, okta_env, id_token(nonce, amr=amr)).status_code == 200
+
+
+@pytest.mark.parametrize("amr", [
+    ("pwd",),                # password only
+    ("pwd", "kba"),          # two knowledge factors are still ONE category
+    ("pop",),                # device key alone
+    ("otp", "sms"),          # two possession factors are still ONE category
+    (),                      # no amr at all
+])
+def test_single_factor_category_is_rejected(client, okta_env, amr):
+    state, nonce, _ = start_login(client)
+    assert finish(client, state, okta_env, id_token(nonce, amr=amr)).status_code == 401
+
+
+def test_mfa_rejection_records_amr_in_audit(client, okta_env):
+    from tests.conftest import read_audit
+    state, nonce, _ = start_login(client)
+    finish(client, state, okta_env, id_token(nonce, amr=("pwd",)))
+    rejected = [e for e in read_audit() if e["event"] == "auth.oidc.login" and e["outcome"] == "failure"]
+    assert rejected and rejected[-1]["detail"] == "amr=pwd"
