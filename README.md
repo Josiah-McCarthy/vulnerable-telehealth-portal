@@ -49,7 +49,7 @@ Test logins: `avery / avery-pass`, `jordan / jordan-pass`, `riley / riley-pass` 
 
 ## Progress
 
-Every fix landed through a pull request gated by CodeQL + tests under the `main-protection` ruleset, with a regression test that failed before the fix and passes after.
+**Status: 17 / 17 findings fixed.** Every fix landed through a pull request gated by CodeQL + tests under the `main-protection` ruleset, with a regression test that failed before the fix and passes after.
 
 | ID | Finding | Severity | Found by | 164.312 | Fixed in |
 |---|---|---|---|---|---|
@@ -68,13 +68,14 @@ Every fix landed through a pull request gated by CodeQL + tests under the `main-
 | F-12 | HMAC key under 32 bytes | Low | Dynamic (PyJWT warning) | (d) | #7 |
 | F-13 | Second SQL injection sink (`state`) | High | Code review | (c)(1) | #6 |
 | F-14 | No brute-force / credential-stuffing protection | Medium | Code review | (d), (b) | #10 |
-| F-15 | Homegrown auth, no MFA | Medium | Code review | (d) | Okta OIDC + MFA (open) |
+| F-15 | Homegrown auth, no MFA | Medium | Code review | (d) | #13, #14, #15 (live-verified: Okta FastPass, `acr=urn:okta:loa:2fa:any`) |
 | F-16 | Unused dependency `requests==2.31.0` with known CVEs | Medium | Dependabot + code review | (c)(1) | #11 |
 
 **Gate events**
 - #4: deliberately introduced SQL injection. Tests passed, CodeQL raised a new High, and the ruleset blocked the merge. Closed unmerged.
 - #8: the first push kept an MD5 legacy-verify shim. The gate blocked it, and the shim was removed.
 - #9: the audit trail logs patient IDs (required by 164.312(b)). CodeQL flagged clear-text logging, which was dismissed as **Won't fix** with written justification, owner and review date. A log-injection warning was dismissed as **False positive** (`json.dumps` escapes CR/LF).
+- #13 to #15: the Okta live test failed twice, and each failure became a fix. First the authorization server had no access policy (`no_matching_policy`, found in the Okta System Log). Then FastPass returned vendor-specific `amr` (`phr`, `okta_verify`). The app's audit trail captured it, and the fix was OIDC step-up: request `acr_values=urn:okta:loa:2fa:any` and verify the returned `acr`. MFA enforcement was never disabled to make it work.
 - #1, #3: Dependabot Actions bumps, reviewed against release notes, gated like any other change. #2 superseded by #11.
 
 **Compliance gaps found only by mapping to 164.312** (no tool or test surfaced these): no emergency access procedure (required), no encryption at rest, no integrity mechanism for notes and labs, no TLS. These are infrastructure and process controls, tracked outside this repo.
