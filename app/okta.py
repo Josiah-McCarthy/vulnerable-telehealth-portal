@@ -18,7 +18,26 @@ from app import config
 
 
 class OIDCError(Exception):
-    """Login must fail closed. Message is safe to show; details go to the audit log only."""
+    """Login must fail closed. Message is safe to show; `detail` goes to the audit log only."""
+
+    def __init__(self, message: str, detail: str | None = None):
+        super().__init__(message)
+        self.detail = detail
+
+
+# RFC 8176 Authentication Method Reference values, grouped into the three classic factor categories.
+# MFA = proof from at least two DIFFERENT categories (or the IdP asserting "mfa" outright).
+AMR_KNOWLEDGE = {"pwd", "pin", "kba"}
+AMR_POSSESSION = {"pop", "hwk", "swk", "otp", "sms", "tel", "sc"}
+AMR_INHERENCE = {"fpt", "face", "iris", "retina", "vbm"}
+
+
+def is_multi_factor(amr: list[str]) -> bool:
+    values = set(amr or [])
+    if "mfa" in values:
+        return True
+    categories = sum(bool(values & group) for group in (AMR_KNOWLEDGE, AMR_POSSESSION, AMR_INHERENCE))
+    return categories >= 2
 
 
 _jwks: PyJWKClient | None = None
@@ -94,6 +113,8 @@ def validate_id_token(id_token: str, expected_nonce: str) -> dict:
         raise OIDCError("Invalid ID token") from exc
     if not hmac.compare_digest(str(claims["nonce"]), expected_nonce):
         raise OIDCError("Invalid ID token")
-    if config.OKTA_REQUIRE_MFA and "mfa" not in claims.get("amr", []):
-        raise OIDCError("Multi-factor authentication is required")
+    amr = claims.get("amr", [])
+    if config.OKTA_REQUIRE_MFA and not is_multi_factor(amr):
+        # amr values are method codes (pwd, pop, fpt...), not PHI or secrets: safe and useful in the audit trail.
+        raise OIDCError("Multi-factor authentication is required", detail="amr=" + ",".join(map(str, amr))[:80])
     return claims

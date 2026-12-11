@@ -49,8 +49,8 @@ def okta_login():
 
 @router.get("/callback")
 def okta_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
-    def fail(reason: str, public: str, status: int = 401):
-        audit.record("auth.oidc.login", "failure", request=request, actor_username=reason)
+    def fail(reason: str, public: str, status: int = 401, detail: str | None = None):
+        audit.record("auth.oidc.login", "failure", request=request, actor_username=reason, detail=detail)
         raise HTTPException(status_code=status, detail=public)
 
     if error:
@@ -66,7 +66,7 @@ def okta_callback(request: Request, code: str | None = None, state: str | None =
         tokens = okta.exchange_code(code, txn["verifier"])
         claims = okta.validate_id_token(tokens.get("id_token", ""), txn["nonce"])
     except okta.OIDCError as exc:
-        fail("id_token_rejected", str(exc))
+        fail("id_token_rejected", str(exc), detail=exc.detail)
 
     conn = get_conn()
     # Bind to Okta's immutable `sub`. Email is used once, to link a pre-provisioned account on first login.
