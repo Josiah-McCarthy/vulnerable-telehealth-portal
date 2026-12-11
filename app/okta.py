@@ -32,6 +32,11 @@ AMR_POSSESSION = {"pop", "hwk", "swk", "otp", "sms", "tel", "sc"}
 AMR_INHERENCE = {"fpt", "face", "iris", "retina", "vbm"}
 
 
+def acr_satisfied(acr: str | None) -> bool:
+    """The IdP asserts the exact assurance level we requested via acr_values. Requested is not proof: check it."""
+    return bool(config.OKTA_ACR) and acr == config.OKTA_ACR
+
+
 def is_multi_factor(amr: list[str]) -> bool:
     values = set(amr or [])
     if "mfa" in values:
@@ -78,6 +83,8 @@ def authorize_url(txn: dict) -> str:
         "nonce": txn["nonce"],
         "code_challenge": txn["challenge"],
         "code_challenge_method": "S256",
+        # Ask the IdP for the assurance level we need, rather than hoping its policy happens to match.
+        **({"acr_values": config.OKTA_ACR} if config.OKTA_REQUIRE_MFA and config.OKTA_ACR else {}),
     })
     return f"{config.OKTA_ISSUER}/v1/authorize?{query}"
 
@@ -114,7 +121,9 @@ def validate_id_token(id_token: str, expected_nonce: str) -> dict:
     if not hmac.compare_digest(str(claims["nonce"]), expected_nonce):
         raise OIDCError("Invalid ID token")
     amr = claims.get("amr", [])
-    if config.OKTA_REQUIRE_MFA and not is_multi_factor(amr):
-        # amr values are method codes (pwd, pop, fpt...), not PHI or secrets: safe and useful in the audit trail.
-        raise OIDCError("Multi-factor authentication is required", detail="amr=" + ",".join(map(str, amr))[:80])
+    acr = claims.get("acr")
+    if config.OKTA_REQUIRE_MFA and not (acr_satisfied(acr) or is_multi_factor(amr)):
+        # acr/amr are assurance and method codes, not PHI or secrets: safe and useful in the audit trail.
+        raise OIDCError("Multi-factor authentication is required",
+                        detail=f"acr={acr} amr=" + ",".join(map(str, amr))[:80])
     return claims

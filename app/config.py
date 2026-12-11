@@ -55,6 +55,8 @@ OKTA_CLIENT_SECRET = os.environ.get("OKTA_CLIENT_SECRET", "")
 OKTA_REDIRECT_URI = os.environ.get("OKTA_REDIRECT_URI", "http://127.0.0.1:8000/auth/callback")
 # Reject Okta logins whose ID token does not show MFA in `amr` (defense in depth on top of the Okta policy).
 OKTA_REQUIRE_MFA = os.environ.get("OKTA_REQUIRE_MFA", "1") == "1"
+# Step-up: ask Okta for two-factor assurance on every sign-in (OIDC acr_values) and verify the `acr` it returns.
+OKTA_ACR = os.environ.get("OKTA_ACR", "urn:okta:loa:2fa:any")
 
 # Local username/password login (F-15). Off by default: Okta is the only way in.
 # Tests and offline dev can set PORTAL_ALLOW_LOCAL_LOGIN=1.

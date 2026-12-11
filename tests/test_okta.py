@@ -31,6 +31,7 @@ def okta_env(monkeypatch, client):
     monkeypatch.setattr(config, "OKTA_CLIENT_ID", CLIENT_ID)
     monkeypatch.setattr(config, "OKTA_CLIENT_SECRET", "test-secret")
     monkeypatch.setattr(config, "OKTA_REQUIRE_MFA", True)
+    monkeypatch.setattr(config, "OKTA_ACR", "urn:okta:loa:2fa:any")
     monkeypatch.setattr(okta, "jwks_client", lambda: _FakeJWKS())
     issued = {}
     monkeypatch.setattr(okta, "exchange_code", lambda code, verifier: {"id_token": issued["id_token"]})
@@ -38,10 +39,12 @@ def okta_env(monkeypatch, client):
 
 
 def id_token(nonce, *, sub="00u-avery", email="avery@example.test", amr=("pwd", "mfa"),
-             iss=ISSUER, aud=CLIENT_ID, key=None, alg="RS256", expired=False):
+             iss=ISSUER, aud=CLIENT_ID, key=None, alg="RS256", expired=False, acr=None):
     now = datetime.now(timezone.utc) - (timedelta(hours=2) if expired else timedelta(0))
     claims = {"iss": iss, "aud": aud, "sub": sub, "email": email, "nonce": nonce,
               "iat": now, "exp": now + timedelta(minutes=5), "amr": list(amr)}
+    if acr is not None:
+        claims["acr"] = acr
     return jwt.encode(claims, key or _okta_key, algorithm=alg)
 
 
@@ -179,4 +182,40 @@ def test_mfa_rejection_records_amr_in_audit(client, okta_env):
     state, nonce, _ = start_login(client)
     finish(client, state, okta_env, id_token(nonce, amr=("pwd",)))
     rejected = [e for e in read_audit() if e["event"] == "auth.oidc.login" and e["outcome"] == "failure"]
-    assert rejected and rejected[-1]["detail"] == "amr=pwd"
+    assert rejected and rejected[-1]["detail"] == "acr=None amr=pwd"
+
+
+
+# --- acr step-up (observed live: FastPass returned amr=["phr","okta_verify"], no RFC 8176 codes) ---
+
+def test_authorize_request_asks_for_two_factor_acr(client, okta_env):
+    _, _, q = start_login(client)
+    assert q["acr_values"] == ["urn:okta:loa:2fa:any"]
+
+
+def test_fastpass_with_2fa_acr_is_accepted(client, okta_env):
+    """Exact claims Okta returned in the live test, plus the acr we now request."""
+    state, nonce, _ = start_login(client)
+    r = finish(client, state, okta_env, id_token(nonce, amr=("phr", "okta_verify"), acr="urn:okta:loa:2fa:any"))
+    assert r.status_code == 200
+
+
+def test_fastpass_without_acr_is_still_rejected(client, okta_env):
+    """Vendor-specific amr alone does not prove two factors."""
+    state, nonce, _ = start_login(client)
+    r = finish(client, state, okta_env, id_token(nonce, amr=("phr", "okta_verify")))
+    assert r.status_code == 401
+
+
+@pytest.mark.parametrize("acr", ["urn:okta:loa:1fa:any", "urn:okta:loa:1fa:pwd", "phr", ""])
+def test_weaker_or_different_acr_is_rejected(client, okta_env, acr):
+    state, nonce, _ = start_login(client)
+    assert finish(client, state, okta_env, id_token(nonce, amr=("pwd",), acr=acr)).status_code == 401
+
+
+def test_acr_rejection_is_audited_with_both_claims(client, okta_env):
+    from tests.conftest import read_audit
+    state, nonce, _ = start_login(client)
+    finish(client, state, okta_env, id_token(nonce, amr=("pwd",), acr="urn:okta:loa:1fa:pwd"))
+    last = [e for e in read_audit() if e["event"] == "auth.oidc.login"][-1]
+    assert last["detail"] == "acr=urn:okta:loa:1fa:pwd amr=pwd"
